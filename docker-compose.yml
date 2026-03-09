@@ -1,0 +1,45 @@
+version: '3.8'
+
+services:
+  # 1. ฐานข้อมูลจัดเก็บ Log
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.10.2
+    container_name: elasticsearch
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
+    ports:
+      - "9200:9200"
+    volumes:
+      - es_data:/usr/share/elasticsearch/data
+
+  # 2. หน้า UI สำหรับค้นหาและทำ Dashboard
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.10.2
+    container_name: kibana
+    environment:
+      - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
+      # ใส่กุญแจแบบ UPPERCASE ให้ครบทั้ง 3 ระบบของมันไปเลย!
+      - XPACK_ENCRYPTEDSAVEDOBJECTS_ENCRYPTIONKEY=SuperSecretKey12345678901234567890
+      - XPACK_SECURITY_ENCRYPTIONKEY=SuperSecretKey12345678901234567890
+      - XPACK_REPORTING_ENCRYPTIONKEY=SuperSecretKey12345678901234567890
+    ports:
+      - "5601:5601"
+    depends_on:
+      - elasticsearch
+
+  # 3. Vector รับ Syslog
+  vector:
+    image: timberio/vector:0.34.0-alpine
+    container_name: vector
+    ports:
+      - "514:514/udp"
+    volumes:
+      - ./vector.toml:/etc/vector/vector.toml:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+# หมวดหมู่สำหรับสร้างถังเก็บข้อมูล (ต้องอยู่ล่างสุดและแยกออกมา)
+volumes:
+  es_data:

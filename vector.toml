@@ -1,0 +1,47 @@
+# 1. รับข้อมูลผ่าน UDP Port 514 (Syslog)
+[sources.syslog_in]
+type = "syslog"
+address = "0.0.0.0:514"
+mode = "udp"
+
+# 2. แปลงข้อมูล (Normalization) ให้ตรงกับ LogSchema ใน FastAPI 
+[transforms.normalize]
+type = "remap"
+inputs = ["syslog_in"]
+source = '''
+  # ตั้งค่าฟิลด์พื้นฐานให้ตรงกับ API Schema
+  .tenant = "demo"
+  .source = "firewall"
+  .event_type = "network_traffic"
+  
+  # ใช้ Regex ดึง IP ออกมาจากข้อความ Syslog 
+  extracted, err = parse_regex(.message, r'action=(?P<action>\w+) src=(?P<src_ip>[\d\.]+) dst=(?P<dst_ip>[\d\.]+)')
+  if err == null {
+      .action = extracted.action
+      .src_ip = extracted.src_ip
+      .dst_ip = extracted.dst_ip
+  }
+  
+  # เก็บข้อความดั้งเดิมไว้ในฟิลด์ raw
+  .raw = .message
+  
+  # ลบฟิลด์ที่ไม่ได้ใช้ออกไปเพื่อความสะอาดของ JSON
+  del(.message)
+  del(.facility)
+  del(.priority)
+  del(.severity)
+  del(.timestamp)
+  del(.appname)
+  del(.hostname)
+  del(.procid)
+  del(.version)
+'''
+
+# 3. ส่งข้อมูลที่แปลงแล้วไปเข้า FastAPI 
+[sinks.api_out]
+type = "http"
+inputs = ["normalize"]
+# ใช้ host.docker.internal เพื่อให้ Vector ใน Docker วิ่งมาหา FastAPI บนเครื่องหลักได้
+uri = "http://host.docker.internal:8080/ingest"
+encoding.codec = "json"
+request.headers = { "authorization" = "1122", "Content-Type" = "application/json" }
