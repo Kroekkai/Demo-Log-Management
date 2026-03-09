@@ -4,7 +4,7 @@ type = "syslog"
 address = "0.0.0.0:514"
 mode = "udp"
 
-# 2. แปลงข้อมูล (Normalization) ให้ตรงกับ LogSchema ใน FastAPI 
+# 2. แปลงข้อมูล (Normalization) ให้ตรงกับ LogSchema ใน FastAPI
 [transforms.normalize]
 type = "remap"
 inputs = ["syslog_in"]
@@ -14,7 +14,7 @@ source = '''
   .source = "firewall"
   .event_type = "network_traffic"
   
-  # ใช้ Regex ดึง IP ออกมาจากข้อความ Syslog 
+  # ใช้ Regex ดึง IP ออกมาจากข้อความ Syslog ดิบ
   extracted, err = parse_regex(.message, r'action=(?P<action>\w+) src=(?P<src_ip>[\d\.]+) dst=(?P<dst_ip>[\d\.]+)')
   if err == null {
       .action = extracted.action
@@ -37,7 +37,7 @@ source = '''
   del(.version)
 '''
 
-# 3. ส่งข้อมูลที่แปลงแล้วไปเข้า FastAPI 
+# 3. ส่งข้อมูลที่แปลงแล้วไปเข้า FastAPI
 [sinks.api_out]
 type = "http"
 inputs = ["normalize"]
